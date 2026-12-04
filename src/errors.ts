@@ -14,6 +14,20 @@ export const STABLE_MESSAGES: Readonly<Record<string, string>> = {
   GOOGLE_PAY: 'Google Pay is only available on Android.',
 };
 
+/**
+ * Shopper details were missing or invalid. The order is not consumed.
+ * The native message is `Customer details are incomplete`. Match the code.
+ * The code stays out of `STABLE_MESSAGES` so the bridge forwards that string.
+ */
+export const CUSTOMER_DETAILS_INVALID = 'CUSTOMER_DETAILS_INVALID';
+
+/**
+ * Android: the method does not apply to this site or order
+ * (`PaymentError.MethodUnavailable`). The order is not consumed.
+ * iOS reports the same refusal as `PAYMENT_ERROR`.
+ */
+export const METHOD_UNAVAILABLE = 'METHOD_UNAVAILABLE';
+
 const CODE_TOKEN = /^[A-Z][A-Z0-9_]{0,63}$/;
 const UNSAFE_MESSAGE = /orderPayload|orderChecksum|\bpan\b|\{/i;
 

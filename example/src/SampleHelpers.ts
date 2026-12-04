@@ -1,13 +1,14 @@
 import {
+  CUSTOMER_DETAILS_INVALID,
+  METHOD_UNAVAILABLE,
   XMoneyPaymentError,
-  type AppearanceColors,
-  type AppearanceConfig,
+  type Appearance,
+  type ColorSchemePreference,
   type PaymentConfig,
   type PaymentResult,
-  type UserInterfaceStyle,
   type WalletAppearance,
 } from '@xmoney/react-native';
-import {AppearanceHex, ExampleColors} from './theme/ExampleColors';
+import {ExampleColors} from './theme/ExampleColors';
 import {secrets} from './secrets';
 
 export const SAMPLE_AMOUNT_MINOR = 1999;
@@ -20,36 +21,12 @@ export function isSupersededUpdate(error: unknown): boolean {
   );
 }
 
-export function exampleForcedStyle(dark: boolean): UserInterfaceStyle {
-  return dark ? 'alwaysDark' : 'alwaysLight';
+export function exampleColorScheme(dark: boolean): ColorSchemePreference {
+  return dark ? 'dark' : 'light';
 }
 
 export function exampleWalletAppearance(dark: boolean): WalletAppearance {
   return {color: dark ? 'white' : 'black'};
-}
-
-function appearanceColors(
-  primary: string,
-  background: string,
-  component: string,
-  text: string,
-  muted: string,
-  hairline: string
-): AppearanceColors {
-  return {
-    primary,
-    background,
-    componentBackground: component,
-    componentBorder: hairline,
-    componentDivider: hairline,
-    primaryText: text,
-    secondaryText: muted,
-    componentText: text,
-    placeholderText: muted,
-    icon: muted,
-    error: ExampleColors.error,
-    containerBorder: hairline,
-  };
 }
 
 export function exampleAppearance(options?: {
@@ -57,41 +34,23 @@ export function exampleAppearance(options?: {
   primaryDark?: string;
   buttonBackground?: string;
   buttonText?: string;
-}): AppearanceConfig {
+}): Appearance {
   const primary = options?.primary ?? ExampleColors.purple;
   const primaryDark = options?.primaryDark ?? primary;
   const buttonBackground = options?.buttonBackground ?? primary;
   const buttonText = options?.buttonText ?? '#FFFFFF';
-  const pay = {background: buttonBackground, text: buttonText};
   return {
-    colorsLight: appearanceColors(
-      primary,
-      ExampleColors.lightBg,
-      ExampleColors.lightCard,
-      ExampleColors.lightText,
-      AppearanceHex.lightMuted,
-      AppearanceHex.lightHairline
-    ),
-    colorsDark: appearanceColors(
-      primaryDark,
-      ExampleColors.darkBg,
-      ExampleColors.darkCard,
-      ExampleColors.darkText,
-      ExampleColors.darkMuted,
-      AppearanceHex.darkHairline
-    ),
-    shapes: {borderRadius: 24},
-    primaryButton: {
-      colorsLight: pay,
-      colorsDark: pay,
-      shapes: {borderRadius: 9999, borderWidth: 0},
-    },
+    brandColor: {light: buttonBackground, dark: buttonBackground},
+    accentColor: {light: primary, dark: primaryDark},
+    backgroundColor: {light: ExampleColors.lightBg, dark: ExampleColors.darkBg},
+    shape: {corners: 24, pillButtons: true},
+    overrides: {onBrandColor: buttonText},
   };
 }
 
 export function defaultPaymentConfig(options?: {
   dark: boolean;
-  appearance?: AppearanceConfig;
+  appearance?: Appearance;
   applePayEnabled?: boolean;
   googlePayEnabled?: boolean;
   savedCardsEnabled?: boolean;
@@ -114,8 +73,10 @@ export function defaultPaymentConfig(options?: {
       savedCards: {enabled: options?.savedCardsEnabled ?? true},
     },
     options: {
-      style: exampleForcedStyle(dark),
-      appearance: options?.appearance ?? exampleAppearance(),
+      appearance: {
+        ...(options?.appearance ?? exampleAppearance()),
+        colorScheme: exampleColorScheme(dark),
+      },
     },
   };
 }
@@ -150,13 +111,37 @@ export function bindFailureMessage(result: PaymentResult): string | null {
   return result.error.message || result.error.code || 'Checkout failed';
 }
 
-/** Complete/Failed always consume. Canceled consumes only after pay started. */
+const CRYPTO_NOT_ENABLED = 'Crypto payments are not enabled for this site.';
+const INVALID_MULTIPART_FIELD = 'Invalid multipart field';
+
+/**
+ * The SDK refused before sending anything, so the same intent can be used again.
+ * Matches the native example helpers.
+ */
+function isLocalRefusal(result: PaymentResult): boolean {
+  if (result.status !== 'failed') {
+    return false;
+  }
+  const {code, message} = result.error;
+  if (code === CUSTOMER_DETAILS_INVALID || code === METHOD_UNAVAILABLE) {
+    return true;
+  }
+  if (code === 'PAYMENT_ERROR' && message === CRYPTO_NOT_ENABLED) {
+    return true;
+  }
+  return message.startsWith(INVALID_MULTIPART_FIELD);
+}
+
+/** Complete and processing consume. Failed consumes unless it is a local refusal. Canceled consumes only after pay started. */
 export function orderConsumed(
   result: PaymentResult,
   didProcess: boolean
 ): boolean {
-  if (result.status === 'complete' || result.status === 'failed') {
+  if (result.status === 'complete' || result.status === 'processing') {
     return true;
+  }
+  if (result.status === 'failed') {
+    return !isLocalRefusal(result);
   }
   return didProcess;
 }
@@ -166,6 +151,11 @@ export function resultMessage(result: PaymentResult): string {
     return result.transaction.id
       ? `Paid · ${result.transaction.id}`
       : 'Payment complete';
+  }
+  if (result.status === 'processing') {
+    return result.transaction.id
+      ? `Processing · ${result.transaction.id}`
+      : 'Payment processing';
   }
   if (result.status === 'failed') {
     return result.error.message || result.error.code;

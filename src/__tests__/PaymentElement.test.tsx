@@ -36,7 +36,6 @@ jest.mock('../specs/NativePaymentElement', () => {
       confirm: jest.fn(),
       updateAppearance: jest.fn(),
       updateLocale: jest.fn(),
-      updateStyle: jest.fn(),
       updateWalletAppearance: jest.fn(),
     },
   };

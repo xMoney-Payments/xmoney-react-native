@@ -23,7 +23,14 @@ Pod::Spec.new do |s|
     "CLANG_CXX_LANGUAGE_STANDARD" => "c++20"
   }
 
-  s.dependency "XMoneyPaymentSheet", "1.1.1"
+  # CocoaPods Trunk stopped accepting new versions on 2026-12-02.
+  # xmoney-ios 1.2.0 and later are resolved as a Swift package during pod install.
+  # Revision is tag 1.2.0 (475560087cc683eff011d58c3d42f05c3c42c791).
+  spm_dependency(s,
+    url: "https://github.com/xMoney-Payments/xmoney-ios.git",
+    requirement: {kind: "revision", revision: "475560087cc683eff011d58c3d42f05c3c42c791"},
+    products: ["XMoneyPaymentSheet"]
+  )
 
   install_modules_dependencies(s)
 end

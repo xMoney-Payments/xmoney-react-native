@@ -44,6 +44,33 @@ describe('parsePaymentResult', () => {
     }
   });
 
+  it('parses a processing crypto result and drops unknown status values', () => {
+    const result = parsePaymentResult({
+      status: 'processing',
+      transaction: {
+        id: 'tx-crypto',
+        cryptoTransactionStatus: 'processing',
+        extra: 'drop-me',
+      },
+    });
+    expect(result).toEqual({
+      status: 'processing',
+      transaction: {
+        id: 'tx-crypto',
+        cryptoTransactionStatus: 'processing',
+      },
+    });
+
+    const unknown = parsePaymentResult({
+      status: 'complete',
+      transaction: { id: 'tx-2', cryptoTransactionStatus: 'pending' },
+    });
+    expect(unknown).toEqual({
+      status: 'complete',
+      transaction: { id: 'tx-2' },
+    });
+  });
+
   it('parses JSON strings from native view events', () => {
     const result = parsePaymentResult(
       JSON.stringify({

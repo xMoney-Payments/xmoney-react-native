@@ -8,12 +8,16 @@ import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
-import com.xmoney.payments.config.AppearanceConfig
+import com.xmoney.payments.config.Appearance
 import com.xmoney.payments.config.CardConfig
 import com.xmoney.payments.config.CardGrouping
 import com.xmoney.payments.config.CardHolderName
 import com.xmoney.payments.config.CardHolderVerification
 import com.xmoney.payments.config.CardInputsConfig
+import com.xmoney.payments.config.CryptoConfig
+import com.xmoney.payments.config.CustomerDetailsConfig
+import com.xmoney.payments.config.CustomerDetailsDefaults
+import com.xmoney.payments.config.CustomerDetailsFields
 import com.xmoney.payments.config.GooglePayConfig
 import com.xmoney.payments.config.OptionsConfig
 import com.xmoney.payments.config.PaymentConfig
@@ -21,7 +25,6 @@ import com.xmoney.payments.config.PaymentMethodsConfig
 import com.xmoney.payments.config.SavedCardsConfig
 import com.xmoney.payments.config.SubmitButtonConfig
 import com.xmoney.payments.config.SubmitButtonType
-import com.xmoney.payments.config.UserInterfaceStyle
 import com.xmoney.payments.config.ValidationMode
 import com.xmoney.payments.config.WalletAppearance
 import com.xmoney.payments.config.WalletButtonColor
@@ -329,19 +332,14 @@ internal object XMoneyPaymentSheetBridge {
                 )
             is OrderCreationRejected ->
                 promise.reject("ORDER_CREATION_FAILED", "Order creation failed")
-            is PaymentError.PaymentInProgress ->
-                promise.reject("PAYMENT_IN_PROGRESS", error.merchantMessage())
-            is PaymentError -> promise.reject(error.code, error.merchantMessage())
+            is PaymentError -> promise.reject(paymentErrorCode(error), error.merchantMessage())
             is IllegalStateException ->
                 promise.reject("GOOGLE_PAY", error.message ?: "Google Pay is not presented")
             else -> promise.reject("PRESENT_ERROR", "Failed to present")
         }
     }
 
-    private fun googlePayErrorCode(error: PaymentError): String = when (error) {
-        is PaymentError.PaymentInProgress -> "PAYMENT_IN_PROGRESS"
-        else -> error.code
-    }
+    private fun googlePayErrorCode(error: PaymentError): String = paymentErrorCode(error)
 
     fun applePayState(): WritableMap = BridgeResults.walletStateMap(
         isAvailable = false,
@@ -469,6 +467,18 @@ internal class GooglePayHolder {
     val updates = OrderUpdateLaunch()
 }
 
+/**
+ * Codes sent across the bridge. `InvalidCustomerDetails.code` is already
+ * `CUSTOMER_DETAILS_INVALID`. `MethodUnavailable` inherits `PAYMENT_ERROR`,
+ * so the bridge gives it its own code.
+ */
+internal fun paymentErrorCode(error: PaymentError): String = when (error) {
+    is PaymentError.PaymentInProgress -> "PAYMENT_IN_PROGRESS"
+    is PaymentError.InvalidCustomerDetails -> PaymentError.CUSTOMER_DETAILS_INVALID_CODE
+    is PaymentError.MethodUnavailable -> "METHOD_UNAVAILABLE"
+    else -> error.code
+}
+
 internal object BridgeResults {
     fun resultToMap(result: PaymentResult): Map<String, Any?> = when (result) {
         is PaymentResult.Complete -> mapOf(
@@ -478,11 +488,15 @@ internal object BridgeResults {
         is PaymentResult.Failed -> mapOf(
             "status" to "failed",
             "error" to mapOf(
-                "code" to result.error.code,
+                "code" to paymentErrorCode(result.error),
                 "message" to result.error.merchantMessage(),
             ),
         )
         is PaymentResult.Canceled -> mapOf("status" to "canceled")
+        is PaymentResult.Processing -> mapOf(
+            "status" to "processing",
+            "transaction" to transactionToMap(result.transaction),
+        )
     }
 
     fun failedMap(code: String, message: String): Map<String, Any?> = mapOf(
@@ -512,6 +526,7 @@ internal object BridgeResults {
         tx.externalOrderId?.let { map["externalOrderId"] = it }
         tx.description?.let { map["description"] = it }
         tx.customerData?.let { map["customerData"] = customerToMap(it) }
+        tx.cryptoTransactionStatus?.let { map["cryptoTransactionStatus"] = it.raw }
         return map
     }
 
@@ -544,6 +559,7 @@ internal object BridgeConfigParser {
             card = parseCard(dict.child("card")),
             paymentMethods = parsePaymentMethods(dict.child("paymentMethods")),
             options = parseOptions(dict.child("options")),
+            customerDetails = parseCustomerDetails(dict.child("customerDetails")),
         )
     }
 
@@ -637,11 +653,54 @@ internal object BridgeConfigParser {
     private fun parsePaymentMethods(dict: Map<String, Any?>?): PaymentMethodsConfig {
         if (dict == null) return PaymentMethodsConfig()
         val googlePay = dict.child("googlePay")
+        val crypto = dict.child("crypto")
         return PaymentMethodsConfig(
             googlePay = GooglePayConfig(
                 enabled = googlePay.bool("enabled", GooglePayConfig().enabled),
                 appearance = parseWalletAppearance(googlePay.child("appearance")),
             ),
+            crypto = CryptoConfig(
+                enabled = if (crypto.has("enabled")) {
+                    crypto.bool("enabled", false)
+                } else {
+                    false
+                },
+            ),
+        )
+    }
+
+    private fun parseCustomerDetails(dict: Map<String, Any?>?): CustomerDetailsConfig {
+        if (dict == null) return CustomerDetailsConfig()
+        val defaults = CustomerDetailsConfig()
+        val fields = dict.child("fields")?.let {
+            CustomerDetailsFields(
+                fullName = it.bool("fullName", false),
+                email = it.bool("email", false),
+                phone = it.bool("phone", false),
+                address = it.bool("address", false),
+            )
+        }
+        val values = dict.child("defaultValues")?.let {
+            CustomerDetailsDefaults(
+                fullName = it.string("fullName"),
+                email = it.string("email"),
+                phone = it.string("phone"),
+                country = it.string("country"),
+                region = it.string("region"),
+                city = it.string("city"),
+                postalCode = it.string("postalCode"),
+                address = it.string("address"),
+            )
+        }
+        return CustomerDetailsConfig(
+            card = if (dict.has("card")) dict.bool("card", defaults.card) else defaults.card,
+            googlePay = if (dict.has("googlePay")) {
+                dict.bool("googlePay", defaults.googlePay)
+            } else {
+                defaults.googlePay
+            },
+            fields = fields,
+            defaultValues = values,
         )
     }
 
@@ -658,8 +717,7 @@ internal object BridgeConfigParser {
         if (dict == null) return OptionsConfig()
         return OptionsConfig(
             locale = dict.string("locale") ?: OptionsConfig().locale,
-            style = UserInterfaceStyle.from(dict.string("style")),
-            appearance = AppearanceConfig.from(dict.child("appearance")),
+            appearance = Appearance.from(dict.child("appearance")),
         )
     }
 }

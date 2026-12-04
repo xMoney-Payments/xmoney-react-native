@@ -1,5 +1,5 @@
 import type {ImageSourcePropType} from 'react-native';
-import type {AppearanceConfig} from '@xmoney/react-native';
+import type {Appearance} from '@xmoney/react-native';
 import {exampleAppearance} from '../SampleHelpers';
 import {ExampleColors} from '../theme/ExampleColors';
 
@@ -28,7 +28,7 @@ export type MerchantBrand = {
   catalogStyle: MerchantCatalogStyle;
   paySurface: MerchantPaySurface;
   products: MerchantProduct[];
-  appearance: AppearanceConfig;
+  appearance: Appearance;
   accent: string;
   onAccent: string;
   accentText?: string;

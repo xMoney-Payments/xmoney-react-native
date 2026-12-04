@@ -135,6 +135,15 @@ function resultHero(result: PaymentResult) {
       iconBg: 'rgba(255, 71, 87, 0.12)',
     };
   }
+  if (result.status === 'processing') {
+    return {
+      title: 'Payment processing',
+      subtitle: 'The transfer is on-chain and waiting for confirmation. Do not retry.',
+      icon: 'minus' as const,
+      iconTint: undefined as string | undefined,
+      iconBg: undefined as string | undefined,
+    };
+  }
   return {
     title: 'Payment canceled',
     subtitle: 'You closed checkout before finishing.',
@@ -202,6 +211,19 @@ function resultRows(result: PaymentResult): {label: string; value: string}[] {
       {label: 'Error code', value: result.error.code},
       {label: 'Message', value: result.error.message},
     ];
+  }
+  if (result.status === 'processing') {
+    const tx = result.transaction;
+    const rows: {label: string; value: string}[] = [
+      {label: 'Status', value: 'Processing'},
+    ];
+    if (tx.id?.trim()) {
+      rows.push({label: 'Transaction', value: tx.id});
+    }
+    if (tx.cryptoTransactionStatus) {
+      rows.push({label: 'Crypto status', value: tx.cryptoTransactionStatus});
+    }
+    return rows;
   }
   return [
     {label: 'Status', value: 'Canceled'},
@@ -393,7 +415,7 @@ export function ExampleSwitchRow({
   showDivider = false,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   value: boolean;
   onChange: (value: boolean) => void;
   enabled?: boolean;
@@ -409,9 +431,11 @@ export function ExampleSwitchRow({
       <View style={[styles.switchRow, {opacity: faded}]}>
         <View style={{flex: 1, gap: 2}}>
           <Text style={[styles.rowTitle, {color: colors.text}]}>{title}</Text>
-          <Text style={[styles.sectionCaption, {color: colors.muted}]}>
-            {subtitle}
-          </Text>
+          {subtitle ? (
+            <Text style={[styles.sectionCaption, {color: colors.muted}]}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         <Switch
           value={value}

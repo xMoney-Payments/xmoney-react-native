@@ -94,7 +94,6 @@ export const WalletPayButton = forwardRef<
     propIntent: '',
     appearance: '',
     locale: '',
-    style: '',
     walletAppearance: '',
     structural: '',
     prepared: false,

@@ -86,10 +86,6 @@ interface NativeCommands {
     viewRef: React.ElementRef<HostComponent<NativePaymentElementProps>>,
     locale: string
   ) => void;
-  updateStyle: (
-    viewRef: React.ElementRef<HostComponent<NativePaymentElementProps>>,
-    style: string
-  ) => void;
   updateWalletAppearance: (
     viewRef: React.ElementRef<HostComponent<NativePaymentElementProps>>,
     appearanceJson: string
@@ -106,7 +102,6 @@ export const Commands = codegenNativeCommands<NativeCommands>({
     'rejectOrder',
     'updateAppearance',
     'updateLocale',
-    'updateStyle',
     'updateWalletAppearance',
   ],
 });

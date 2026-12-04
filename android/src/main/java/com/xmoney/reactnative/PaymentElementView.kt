@@ -27,9 +27,8 @@ import com.xmoney.paymentelement.EmbeddedEvent
 import com.xmoney.paymentelement.EmbeddedPaymentController
 import com.xmoney.paymentelement.PaymentElement
 import com.xmoney.paymentelement.rememberEmbeddedPayment
-import com.xmoney.payments.config.AppearanceConfig
+import com.xmoney.payments.config.Appearance
 import com.xmoney.payments.config.PaymentConfig
-import com.xmoney.payments.config.UserInterfaceStyle
 import com.xmoney.payments.model.PaymentError
 import com.xmoney.payments.model.PaymentIntent
 import kotlinx.coroutines.CancellationException
@@ -100,17 +99,12 @@ class PaymentElementView(private val reactContext: ThemedReactContext) : FrameLa
 
     fun updateAppearance(appearanceJson: String) {
         val map = BridgeJson.toMap(appearanceJson)
-        controllerRef?.updateAppearance(AppearanceConfig.from(map))
+        controllerRef?.updateAppearance(Appearance.from(map))
         reportHeight()
     }
 
     fun updateLocale(locale: String) {
         controllerRef?.updateLocale(locale)
-        reportHeight()
-    }
-
-    fun updateStyle(style: String) {
-        controllerRef?.updateStyle(UserInterfaceStyle.from(style.ifBlank { "automatic" }))
         reportHeight()
     }
 
@@ -418,7 +412,6 @@ class PaymentElementView(private val reactContext: ThemedReactContext) : FrameLa
 }
 
 private fun nativeError(error: Throwable): Pair<String, String> = when (error) {
-    is PaymentError.PaymentInProgress -> "PAYMENT_IN_PROGRESS" to error.merchantMessage()
-    is PaymentError -> error.code to error.merchantMessage()
+    is PaymentError -> paymentErrorCode(error) to error.merchantMessage()
     else -> "PRESENT_ERROR" to "Failed to present"
 }

@@ -17,6 +17,11 @@ enum BridgeResults {
             ]
         case .canceled:
             return ["status": "canceled"]
+        case let .processing(transaction):
+            return [
+                "status": "processing",
+                "transaction": transaction.bridgeDictionary,
+            ]
         }
     }
 
@@ -71,6 +76,9 @@ extension Transaction {
         if let externalOrderId { dict["externalOrderId"] = externalOrderId }
         if let description { dict["description"] = description }
         if let customerData { dict["customerData"] = customerData.bridgeDictionary }
+        if let cryptoTransactionStatus {
+            dict["cryptoTransactionStatus"] = cryptoTransactionStatus.rawValue
+        }
         return dict
     }
 }

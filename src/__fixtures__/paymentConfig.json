@@ -12,6 +12,6 @@
   },
   "options": {
     "locale": "en-US",
-    "style": "alwaysLight"
+    "appearance": { "colorScheme": "light" }
   }
 }

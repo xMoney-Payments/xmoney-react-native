@@ -6,7 +6,13 @@ import {
   type PaymentResult,
 } from '@xmoney/react-native';
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
-import {defaultPaymentConfig, orderConsumed} from '../SampleHelpers';
+import {
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
+  orderConsumed,
+} from '../SampleHelpers';
+import {secrets} from '../secrets';
 import {useExampleTheme} from '../theme/ExampleTheme';
 import {
   ExampleButton,
@@ -26,9 +32,15 @@ export function CardHolderVerificationSample({onBack}: {onBack: () => void}) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const configuration = useMemo(
-    () => ({
-      ...defaultPaymentConfig({dark}),
+  const configuration = useMemo(() => {
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
+    return {
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
       card: {
         savedCards: {enabled: true},
         cardHolderVerification: {
@@ -39,9 +51,17 @@ export function CardHolderVerificationSample({onBack}: {onBack: () => void}) {
           },
         },
       },
-    }),
-    [dark]
-  );
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
+      },
+    };
+  }, [dark]);
 
   const onPay = useCallback(async () => {
     setLoading(true);

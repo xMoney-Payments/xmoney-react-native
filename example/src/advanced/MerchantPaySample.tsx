@@ -9,7 +9,9 @@ import {
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
 import {
   bindFailureMessage,
-  defaultPaymentConfig,
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
   formatMoney,
   isNativeBoundEvent,
   SAMPLE_AMOUNT_MINOR,
@@ -38,13 +40,26 @@ export function MerchantPaySample({onBack}: {onBack: () => void}) {
   const [canPay, setCanPay] = useState(false);
   const [consumed, setConsumed] = useState(false);
   const configuration = useMemo(() => {
-    const base = defaultPaymentConfig({dark});
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
     return {
-      ...base,
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
       card: {
-        ...base.card,
         savedCards: {enabled: true},
         submitButton: {visible: false},
+      },
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
       },
     };
   }, [dark]);

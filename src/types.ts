@@ -24,8 +24,6 @@ export type SubmitButtonType =
   | 'topUp'
   | 'deposit';
 
-export type UserInterfaceStyle = 'automatic' | 'alwaysLight' | 'alwaysDark';
-
 export type CardGrouping = 'condensed' | 'spaced';
 
 /** Native `CardHolderMatchStatus` raw values. */
@@ -115,51 +113,48 @@ export type WalletPayEvent =
   | AvailabilityEvent
   | UpdateFailedEvent;
 
-export interface AppearanceColors {
-  primary?: string;
-  background?: string;
-  componentBackground?: string;
-  componentBorder?: string;
-  componentDivider?: string;
-  primaryText?: string;
-  secondaryText?: string;
-  componentText?: string;
-  placeholderText?: string;
-  icon?: string;
-  error?: string;
-  /** Payment-method list / chip outline. Use `"none"` or `"transparent"` to hide. */
-  containerBorder?: string;
-}
-
-export interface PrimaryButtonColors {
-  background?: string;
-  text?: string;
-  border?: string;
-}
-
-export type PrimaryButtonConfig = {
-  /** Pay label. Falls back to `appearance.font.family`. */
-  font?: { family?: string };
-  colors?: PrimaryButtonColors;
-  colorsLight?: PrimaryButtonColors;
-  colorsDark?: PrimaryButtonColors;
-  shapes?: {
-    /** Native default 9999 (pill). Pass 12 for a squircle. */
-    borderRadius?: number;
-    borderWidth?: number;
-  };
-};
+/** Host color scheme. `automatic` follows the system setting. */
+export type ColorSchemePreference = 'automatic' | 'light' | 'dark';
 
 /**
- * JS appearance bag. Native `AppearanceConfig.from` reads nested `font` / `shapes`.
+ * One color, or a light/dark pair. `#RRGGBB` or `#AARRGGBB`.
+ * A string paints the same color in both schemes.
  */
-export interface AppearanceConfig {
-  font?: { family?: string; scale?: number };
-  colors?: AppearanceColors;
-  colorsLight?: AppearanceColors;
-  colorsDark?: AppearanceColors;
-  shapes?: { borderRadius?: number; borderWidth?: number };
-  primaryButton?: PrimaryButtonConfig;
+export type ThemeColor = string | { light: string; dark: string };
+
+/** Corner scale 0...24, or a named stop. `sharp` is 0, `default` is 16, `rounded` is 24. */
+export type Corners = 'sharp' | 'default' | 'rounded' | number;
+
+/** Exact semantic colors. Each one replaces only the role it names. */
+export interface AppearanceOverrides {
+  onBrandColor?: ThemeColor;
+  textColor?: ThemeColor;
+  linkColor?: ThemeColor;
+  borderColor?: ThemeColor;
+  componentColor?: ThemeColor;
+  selectedColor?: ThemeColor;
+  secondaryButtonColor?: ThemeColor;
+}
+
+/**
+ * Merchant theme. An empty value is the built-in light and dark themes.
+ * Native `Appearance.from` reads these keys.
+ */
+export interface Appearance {
+  colorScheme?: ColorSchemePreference;
+  brandColor?: ThemeColor;
+  accentColor?: ThemeColor;
+  backgroundColor?: ThemeColor;
+  neutralTint?: ThemeColor;
+  overrides?: AppearanceOverrides;
+  typography?: { fontFamily?: string };
+  /** Idle field stroke, in points, clamped to 0...4. */
+  borders?: { width?: number };
+  shape?: {
+    corners?: Corners;
+    /** Pay button shape. Default true (pill). */
+    pillButtons?: boolean;
+  };
 }
 
 export interface SavedCardsConfig {
@@ -230,15 +225,56 @@ export interface GooglePayConfig {
   appearance?: GooglePayAppearance;
 }
 
+/** Shows "Pay with crypto". Continue opens the hosted crypto page. Off unless enabled. */
+export interface CryptoConfig {
+  enabled?: boolean;
+}
+
 export interface PaymentMethodsConfig {
   applePay?: ApplePayConfig;
   googlePay?: GooglePayConfig;
+  crypto?: CryptoConfig;
+}
+
+/**
+ * Which payment methods collect shopper details.
+ * The field list comes from the account, unless `fields` is set.
+ * That override replaces the server list. `defaultValues` prefills the card form only.
+ */
+export interface CustomerDetailsFields {
+  fullName?: boolean;
+  email?: boolean;
+  phone?: boolean;
+  address?: boolean;
+}
+
+export interface CustomerDetailsDefaults {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  country?: string;
+  region?: string;
+  city?: string;
+  postalCode?: string;
+  address?: string;
+}
+
+export interface CustomerDetailsConfig {
+  /** Collect details before card, saved-card, and crypto pay. */
+  card?: boolean;
+  /** iOS. Apple Pay asks Wallet for the same sections. */
+  applePay?: boolean;
+  /** Android. Google Pay requests the billing contact. */
+  googlePay?: boolean;
+  /** Replaces the account field list when set. A flag left off is not collected. */
+  fields?: CustomerDetailsFields;
+  /** Prefills the card form. Wallets do not use these values. */
+  defaultValues?: CustomerDetailsDefaults;
 }
 
 export interface OptionsConfig {
   locale?: string;
-  style?: UserInterfaceStyle;
-  appearance?: AppearanceConfig;
+  appearance?: Appearance;
 }
 
 /** Native `PaymentConfig`. Environment is inferred from `publicKey`. */
@@ -246,6 +282,7 @@ export interface PaymentConfig {
   publicKey: string;
   card?: CardConfig;
   paymentMethods?: PaymentMethodsConfig;
+  customerDetails?: CustomerDetailsConfig;
   options?: OptionsConfig;
 }
 
@@ -283,6 +320,18 @@ export interface TransactionCustomer {
   creationTimestamp?: number;
 }
 
+/**
+ * Status of the provider payment behind a crypto transaction.
+ * Native raw values. Omitted when the API leaves it out or sends an unknown value.
+ */
+export type TransactionCryptoStatus =
+  | 'requires_payment_method'
+  | 'requires_confirmation'
+  | 'requires_action'
+  | 'processing'
+  | 'succeeded'
+  | 'canceled';
+
 export interface Transaction {
   id?: string;
   status?: string;
@@ -292,9 +341,11 @@ export interface Transaction {
   externalOrderId?: string;
   description?: string;
   customerData?: TransactionCustomer;
+  /** Set for crypto payments only. */
+  cryptoTransactionStatus?: TransactionCryptoStatus;
 }
 
-export type PaymentStatus = 'complete' | 'failed' | 'canceled';
+export type PaymentStatus = 'complete' | 'failed' | 'canceled' | 'processing';
 
 export interface PaymentError {
   code: string;
@@ -305,4 +356,5 @@ export interface PaymentError {
 export type PaymentResult =
   | { status: 'complete'; transaction: Transaction }
   | { status: 'failed'; error: PaymentError }
-  | { status: 'canceled' };
+  | { status: 'canceled' }
+  | { status: 'processing'; transaction: Transaction };

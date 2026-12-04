@@ -19,17 +19,19 @@ Legacy-architecture support applies to React Native 0.76–0.81 and will be remo
 
 ## Installation
 
-Latest release: **`1.1.1`**
+Latest release: **`1.2.0`**
 
 ```bash
 npm install @xmoney/react-native
 ```
 
-**iOS** — autolinking installs native dependencies. Then:
+**iOS** — autolinking installs this package through CocoaPods. The xMoney iOS SDK itself is a Swift package (`xmoney-ios` 1.2.0), added to the pod during `pod install`. CocoaPods Trunk no longer accepts new SDK versions. There is no separate `XMoneyPaymentSheet` pod to declare.
 
 ```bash
 cd ios && pod install
 ```
+
+On Xcode 15, close and reopen the workspace after the first install so the Swift package resolves. If static linking reports a missing Swift package, set `USE_FRAMEWORKS=dynamic` and run `pod install` again.
 
 **Android** — autolinking registers the native module. Rebuild the app after install.
 
@@ -76,10 +78,15 @@ Every surface delivers the same shape:
 type PaymentResult =
   | { status: 'complete'; transaction: Transaction }
   | { status: 'failed'; error: { code: string; message: string } }
-  | { status: 'canceled' };
+  | { status: 'canceled' }
+  | { status: 'processing'; transaction: Transaction };
 ```
 
 `failed` messages are SDK-authored. Do not display raw server bodies.
+
+`processing` means a crypto transfer is already on-chain and waiting for confirmation. The order is consumed. Do not offer a retry. Poll the transaction from your backend, or wait for the payment webhook. `transaction.cryptoTransactionStatus` is `requires_payment_method`, `requires_confirmation`, `requires_action`, `processing`, `succeeded`, or `canceled` when the API sends it.
+
+`CUSTOMER_DETAILS_INVALID` means required shopper details were missing or invalid. The order is not consumed, so the shopper can correct them and pay again. Match the code. The message is `Customer details are incomplete`. Android `METHOD_UNAVAILABLE` means the method does not apply to this site or order (for example crypto on a verify-card order). The order is not consumed. iOS reports that crypto refusal as `PAYMENT_ERROR` with the message `Crypto payments are not enabled for this site.` A failure whose message starts with `Invalid multipart field` is also refused before any request. The order is not consumed. Other `PAYMENT_ERROR` results still consume the order.
 
 Interim events (`ready`, `processing`, `updateFailed`) are optional and do not replace the result callback. `ready` fires once per mounted surface, after the form has drawn or, for a wallet button, after the mount order is bound and the button has drawn. A failed first load does not emit `ready` — end merchant loading on a `failed` result as well. `processing` is an in-flight charge only. `updateOrder` does not emit `ready` or `processing`.
 
@@ -94,7 +101,12 @@ Order checksums are **one-shot**. After a consumed result the bound order cannot
 | Outcome                                              | Consumes order? | What you do                               |
 | ---------------------------------------------------- | --------------- | ----------------------------------------- |
 | `complete`                                           | Yes             | New `PaymentIntent` for another payment   |
-| `failed`                                             | Yes             | New `PaymentIntent`                       |
+| `processing` (crypto, waiting for confirmation)      | Yes             | Poll your backend. Do not retry           |
+| `failed` `CUSTOMER_DETAILS_INVALID`                  | No              | Correct the details. Same intent          |
+| `failed` `METHOD_UNAVAILABLE`                        | No              | Same intent                               |
+| `failed` `PAYMENT_ERROR` `Crypto payments are not enabled for this site.` | No | Same intent |
+| `failed` message starts with `Invalid multipart field` | No | Same intent |
+| any other `failed`                                   | Yes             | New `PaymentIntent`                       |
 | `canceled` **after** pay / 3DS started               | Yes             | New `PaymentIntent`                       |
 | Sheet closed **before** pay (header, drag, scrim)    | No              | Present the **same** intent again         |
 | Wallet dismissed **before** authorization            | No              | Present / tap again with the **same** intent |
@@ -212,7 +224,7 @@ Copy-paste sample: [`UpdateOrderSample.tsx`](example/src/advanced/UpdateOrderSam
 
 ### Live appearance
 
-Call `updateAppearance` / `updateLocale` / `updateStyle` / `updateWalletAppearance` on the ref instead of recreating `configuration` for style-only changes. Changing `publicKey`, `card`, `paymentMethods`, or `options.style` remounts the native view.
+Call `updateAppearance` / `updateLocale` / `updateWalletAppearance` on the ref instead of recreating `configuration` for theme-only changes. `appearance.colorScheme` is part of `updateAppearance`. Changing `publicKey`, `card`, `customerDetails`, or `paymentMethods` prepares the native view again.
 
 Payment Sheet snapshots config at `present()` — pass appearance on `PaymentConfig` and present again to replace an idle sheet.
 
@@ -330,6 +342,14 @@ Copy-paste sample: [`WalletPaySample.tsx`](example/src/samples/WalletPaySample.t
       enabled: true,
       appearance: { color: 'black', radius: 12, type: 'pay' },
     },
+    crypto: { enabled: false },
+  },
+  customerDetails: {
+    card: true,
+    applePay: true, // iOS
+    googlePay: true, // Android
+    // fields replaces the account list when set
+    defaultValues: { email: 'shopper@example.com' },
   },
   card: {
     savedCards: { enabled: true, optInVisible: true },
@@ -342,16 +362,14 @@ Copy-paste sample: [`WalletPaySample.tsx`](example/src/samples/WalletPaySample.t
   },
   options: {
     locale: 'en-US', // UI language + pay-button amount punctuation
-    style: 'automatic',
     appearance: {
-      colors: { primary: '#7c4dff', background: '#ffffff' },
-      colorsLight: { primaryText: '#16141a' },
-      colorsDark: { primaryText: '#f7f6f9' },
-      shapes: { borderRadius: 12, borderWidth: 1 },
-      primaryButton: {
-        colors: { background: '#7c4dff', text: '#ffffff' },
-        shapes: { borderRadius: 12 },
-      },
+      colorScheme: 'automatic', // light | dark | automatic
+      brandColor: '#7c4dff',
+      accentColor: { light: '#7c4dff', dark: '#b79bff' },
+      backgroundColor: { light: '#ffffff', dark: '#09090b' },
+      typography: { fontFamily: 'AvenirNext-Regular' },
+      borders: { width: 1 },
+      shape: { corners: 16, pillButtons: true },
     },
   },
 }
@@ -368,7 +386,23 @@ Copy-paste sample: [`WalletPaySample.tsx`](example/src/samples/WalletPaySample.t
 
 Pay uses current field validity. Cardholder name is always collected.
 
-**Appearance** — pass `colorsLight` / `colorsDark` so the form matches your chrome. Card fields use `appearance.shapes.borderRadius` (default 16) and `colors.componentBorder`. Pay button radius comes from `appearance.primaryButton.shapes.borderRadius` (default a pill, `9999`). Pass `12` for a squircle. On a mounted Element, call ref `updateAppearance` / `updateStyle` / `updateWalletAppearance`. See [`exampleAppearance()`](example/src/SampleHelpers.ts) for a copy-paste palette.
+**Appearance** — an empty appearance is the built-in light and dark themes. `colorScheme` chooses `automatic`, `light`, or `dark`. `brandColor`, `accentColor`, `backgroundColor`, and `neutralTint` accept one hex or `{ light, dark }`. `shape.corners` is `sharp` (0), `default` (16), `rounded` (24), or a number from 0 to 24. `shape.pillButtons` defaults to true. `borders.width` is the field stroke, clamped to 0...4. `overrides` paints an exact role (`onBrandColor`, `textColor`, `linkColor`, `borderColor`, `componentColor`, `selectedColor`, `secondaryButtonColor`) without changing the others. On a mounted Element, call ref `updateAppearance` / `updateWalletAppearance`. See [`exampleAppearance()`](example/src/SampleHelpers.ts).
+
+Migrating from 1.1:
+
+| 1.1 | 1.2 |
+| --- | --- |
+| `options.style` / `updateStyle` | `appearance.colorScheme` (`light`, `dark`, `automatic`) via `updateAppearance` |
+| `colors` / `colorsLight` / `colorsDark` | `brandColor`, `accentColor`, `backgroundColor`, `neutralTint`, `overrides` |
+| `shapes.borderRadius` | `shape.corners` |
+| `shapes.borderWidth` | `borders.width` |
+| `primaryButton` | `brandColor`, `shape.pillButtons`, `overrides.onBrandColor` |
+| `font.scale` | Removed. The system font scale applies. |
+| `font.family` | `typography.fontFamily` |
+
+**Customer details** — `customerDetails.card` collects shopper details before card, saved-card, and crypto pay. `applePay` (iOS) and `googlePay` (Android) ask the wallet for the same sections. Leave `fields` unset to use the account's list. `defaultValues` prefills the card form only.
+
+**Crypto** — `paymentMethods.crypto.enabled`. Off unless set. Continue opens the hosted page. Crypto is offered only for a purchase in auth-and-capture mode. Handle `processing` as described above. A canceled result after the shopper closes the page can still settle if the transfer had already started. Confirm the order from your backend.
 
 **Locale** — `options.locale` sets UI copy and pay-button amount punctuation. Supported languages: `en`, `el`, `ro`, `bg`, `hu`, `pl`. Region tags (`en-US`, `pl-PL`) work; unknown languages fall back to English.
 
@@ -395,7 +429,7 @@ Use only these merchant-facing exports from `@xmoney/react-native`:
 | --------------- | --------------------------------------------------------------------- |
 | Config / models | `PaymentConfig` and nested options, `PaymentIntent`, `PaymentResult`, `PaymentError`, `Transaction`, `CardHolderVerificationResult`, `UpdateFailedEvent`, `UpdateOrderContext` |
 | Payment Sheet   | `PaymentSheet`, `usePaymentSheet`, `PaymentSheetEvent`                |
-| Payment Element | `PaymentElement`, `PaymentElementRef` (`confirm`, `updateOrder`, `updateAppearance`, `updateLocale`, `updateStyle`, `updateWalletAppearance`), `EmbeddedEvent` |
+| Payment Element | `PaymentElement`, `PaymentElementRef` (`confirm`, `updateOrder`, `updateAppearance`, `updateLocale`, `updateWalletAppearance`), `EmbeddedEvent` |
 | Apple Pay       | `ApplePay` (`init`, `present`, `updateOrder`, `dismiss`, `getState`), `ApplePayButton`, `ApplePayButtonRef` (`updateOrder`), `WalletPayEvent` |
 | Google Pay      | `GooglePay` (`init`, `present`, `updateOrder`, `dismiss`, `getState`), `GooglePayButton`, `GooglePayButtonRef` (`updateOrder`), `WalletPayEvent` |
 | Errors          | `XMoneyPaymentError` (`NOT_LINKED` when the native module is missing) |

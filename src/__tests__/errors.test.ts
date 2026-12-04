@@ -1,4 +1,9 @@
-import { STABLE_MESSAGES, XMoneyPaymentError } from '../errors';
+import {
+  CUSTOMER_DETAILS_INVALID,
+  METHOD_UNAVAILABLE,
+  STABLE_MESSAGES,
+  XMoneyPaymentError,
+} from '../errors';
 
 describe('XMoneyPaymentError.from', () => {
   it('returns XMoneyPaymentError instances unchanged', () => {
@@ -57,6 +62,29 @@ describe('STABLE_MESSAGES', () => {
     );
     expect(STABLE_MESSAGES.PAYMENT_IN_PROGRESS).toBe('Payment in progress');
     expect(STABLE_MESSAGES.ORDER_CREATION_FAILED).toBe('Order creation failed');
+  });
+
+  it('keeps the native message for customer details and method refusals', () => {
+    expect(CUSTOMER_DETAILS_INVALID).toBe('CUSTOMER_DETAILS_INVALID');
+    expect(METHOD_UNAVAILABLE).toBe('METHOD_UNAVAILABLE');
+    expect(
+      XMoneyPaymentError.from({
+        code: CUSTOMER_DETAILS_INVALID,
+        message: 'Customer details are incomplete',
+      })
+    ).toMatchObject({
+      code: 'CUSTOMER_DETAILS_INVALID',
+      message: 'Customer details are incomplete',
+    });
+    expect(
+      XMoneyPaymentError.from({
+        code: METHOD_UNAVAILABLE,
+        message: 'Crypto payments are not available for this order type.',
+      })
+    ).toMatchObject({
+      code: 'METHOD_UNAVAILABLE',
+      message: 'Crypto payments are not available for this order type.',
+    });
   });
 
   it('maps PAYMENT_IN_PROGRESS to the stable message', () => {
