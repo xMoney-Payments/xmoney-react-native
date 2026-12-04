@@ -33,7 +33,7 @@ import {
   toNativeConfiguration,
 } from '../cardHolderVerification';
 import type {
-  AppearanceConfig,
+  Appearance,
   ApplePayAppearance,
   EmbeddedEvent,
   GooglePayAppearance,
@@ -41,7 +41,6 @@ import type {
   PaymentIntent,
   PaymentResult,
   UpdateOrderContext,
-  UserInterfaceStyle,
   WalletAppearance,
 } from '../types';
 
@@ -69,9 +68,8 @@ export type PaymentElementRef = {
       createOrder: (ctx: UpdateOrderContext) => Promise<PaymentIntent>
     ): Promise<PaymentIntent>;
   };
-  updateAppearance: (appearance: AppearanceConfig) => void;
+  updateAppearance: (appearance: Appearance) => void;
   updateLocale: (locale: string) => void;
-  updateStyle: (style: UserInterfaceStyle) => void;
   updateWalletAppearance: (appearance: {
     applePay?: ApplePayAppearance | WalletAppearance;
     googlePay?: GooglePayAppearance | WalletAppearance;
@@ -97,7 +95,6 @@ export const PaymentElement = forwardRef<
     propIntent: '',
     appearance: '',
     locale: '',
-    style: '',
     walletAppearance: '',
     structural: '',
     prepared: false,
@@ -166,7 +163,6 @@ export const PaymentElement = forwardRef<
       updateOrder: Commands.updateOrder,
       updateAppearance: Commands.updateAppearance,
       updateLocale: Commands.updateLocale,
-      updateStyle: Commands.updateStyle,
       updateWalletAppearance: Commands.updateWalletAppearance,
     }),
     [updater]
@@ -213,13 +209,6 @@ export const PaymentElement = forwardRef<
       const node = viewRef.current;
       if (node) {
         Commands.updateLocale(node, locale);
-      }
-    },
-    updateStyle: (style) => {
-      liveKeys.current.style = style;
-      const node = viewRef.current;
-      if (node) {
-        Commands.updateStyle(node, style);
       }
     },
     updateWalletAppearance: (appearance) => {

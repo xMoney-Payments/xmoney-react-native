@@ -9,7 +9,9 @@ import {
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
 import {
   bindFailureMessage,
-  defaultPaymentConfig,
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
   formatMoney,
   isNativeBoundEvent,
   SAMPLE_AMOUNT_MINOR,
@@ -42,14 +44,27 @@ export function WalletPaySample({
   const [ready, setReady] = useState(false);
   const [available, setAvailable] = useState(true);
   const [consumed, setConsumed] = useState(false);
-  const configuration = useMemo(
-    () =>
-      defaultPaymentConfig({
-        dark,
-        savedCardsEnabled: false,
-      }),
-    [dark]
-  );
+  const configuration = useMemo(() => {
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
+    return {
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
+      card: {savedCards: {enabled: false}},
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
+      },
+    };
+  }, [dark]);
   const Button = ios ? ApplePayButton : GooglePayButton;
   const preparing = ios ? 'Preparing Apple Pay…' : 'Preparing Google Pay…';
 

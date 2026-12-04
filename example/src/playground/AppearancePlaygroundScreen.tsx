@@ -1,174 +1,139 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   PaymentElement,
-  type AppearanceColors,
-  type AppearanceConfig,
+  type Appearance,
+  type ColorSchemePreference,
   type PaymentElementRef,
   type PaymentIntent,
   type PaymentResult,
-  type PrimaryButtonColors,
-  type PrimaryButtonConfig,
 } from '@xmoney/react-native';
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
 import {
   bindFailureMessage,
-  exampleForcedStyle,
+  exampleColorScheme,
   isNativeBoundEvent,
 } from '../SampleHelpers';
 import {secrets} from '../secrets';
+import {ExampleColors} from '../theme/ExampleColors';
 import {useExampleTheme} from '../theme/ExampleTheme';
 import {
-  ExampleButton,
   ExampleLoader,
   ExampleOptionRow,
-  ExampleSection,
+  ExampleSegmentedRow,
   ExampleStatusChip,
-  ExampleStepperRow,
   ExampleSwitchRow,
   ExampleTopBar,
   MerchantReadyGate,
 } from '../ui/ExampleComponents';
 import {
-  appearanceColorFields,
   appearancePresets,
+  brandHex,
+  cornerChoice,
+  mixOverWhite,
+  normalizeDemoHex,
+  playgroundCornerOptions,
   playgroundFontFamilyOptions,
+  themeColorLight,
+  withBrand,
   type AppearancePreset,
+  type CornerChoice,
 } from './PlaygroundModels';
 
-function hexOf(value: string | undefined): string {
-  return (value ?? '').replace('#', '').toUpperCase();
-}
-
-function withHash(value: string): string | undefined {
-  const cleaned = value.replace('#', '').trim();
-  return cleaned ? `#${cleaned}` : undefined;
-}
-
-function usesSplitColors(appearance: AppearanceConfig): boolean {
-  return appearance.colorsLight != null || appearance.colorsDark != null;
-}
-
-function editingColors(
-  appearance: AppearanceConfig,
-  dark: boolean
-): AppearanceColors {
-  if (usesSplitColors(appearance)) {
-    return dark
-      ? (appearance.colorsDark ?? appearance.colors ?? {})
-      : (appearance.colorsLight ?? appearance.colors ?? {});
-  }
-  return appearance.colors ?? {};
-}
-
-function setColor(
-  appearance: AppearanceConfig,
-  dark: boolean,
-  key: keyof AppearanceColors,
-  hex: string | undefined
-): AppearanceConfig {
-  if (usesSplitColors(appearance)) {
-    if (dark) {
-      return {
-        ...appearance,
-        colorsDark: {...(appearance.colorsDark ?? appearance.colors), [key]: hex},
-      };
-    }
-    return {
-      ...appearance,
-      colorsLight: {...(appearance.colorsLight ?? appearance.colors), [key]: hex},
-    };
-  }
-  return {
-    ...appearance,
-    colors: {...appearance.colors, [key]: hex},
-  };
-}
-
-function usesSplitPayColors(button: PrimaryButtonConfig | undefined): boolean {
-  return button?.colorsLight != null || button?.colorsDark != null;
-}
-
-function editingPayColors(
-  button: PrimaryButtonConfig | undefined,
-  dark: boolean
-): PrimaryButtonColors {
-  if (usesSplitPayColors(button)) {
-    return dark
-      ? (button?.colorsDark ?? button?.colors ?? {})
-      : (button?.colorsLight ?? button?.colors ?? {});
-  }
-  return button?.colors ?? {};
-}
-
-function setPayColor(
-  appearance: AppearanceConfig,
-  dark: boolean,
-  key: keyof PrimaryButtonColors,
-  hex: string | undefined
-): AppearanceConfig {
-  const button = appearance.primaryButton ?? {};
-  if (usesSplitPayColors(button)) {
-    if (dark) {
-      return {
-        ...appearance,
-        primaryButton: {
-          ...button,
-          colorsDark: {...(button.colorsDark ?? button.colors), [key]: hex},
-        },
-      };
-    }
-    return {
-      ...appearance,
-      primaryButton: {
-        ...button,
-        colorsLight: {...(button.colorsLight ?? button.colors), [key]: hex},
-      },
-    };
-  }
-  return {
-    ...appearance,
-    primaryButton: {
-      ...button,
-      colors: {...button.colors, [key]: hex},
-    },
-  };
+export function PlaygroundPresetSwatches({
+  selectedId,
+  onSelect,
+}: {
+  selectedId: string | null;
+  onSelect: (preset: AppearancePreset) => void;
+}) {
+  const {colors} = useExampleTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.swatchRow}>
+      {appearancePresets.map(preset => {
+        const selected = selectedId === preset.id;
+        const brand =
+          themeColorLight(preset.appearance.brandColor) ?? ExampleColors.purple;
+        const field =
+          themeColorLight(preset.appearance.backgroundColor) ??
+          mixOverWhite(brand, 0.18);
+        return (
+          <Pressable
+            key={preset.id}
+            onPress={() => onSelect(preset)}
+            style={styles.swatch}>
+            <View
+              style={[
+                styles.swatchCircle,
+                selected ? styles.swatchCircleSelected : null,
+                {
+                  borderColor: selected
+                    ? ExampleColors.purple
+                    : colors.hairline,
+                },
+              ]}>
+              <View style={[styles.swatchField, {backgroundColor: field}]} />
+              <View style={[styles.swatchBrand, {backgroundColor: brand}]} />
+            </View>
+            <Text
+              numberOfLines={2}
+              style={[styles.swatchLabel, {color: colors.text}]}>
+              {preset.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
 }
 
 export function AppearancePlaygroundScreen({
   appearance,
   fontFamily,
+  selectedPresetId,
+  colorScheme,
   onBack,
-  onApply,
+  onChangeAppearance,
+  onChangeFont,
+  onSelectPreset,
 }: {
-  appearance: AppearanceConfig;
+  appearance: Appearance;
   fontFamily: string;
+  selectedPresetId: string | null;
+  colorScheme: ColorSchemePreference;
   onBack: () => void;
-  onApply: (appearance: AppearanceConfig, fontFamily: string) => void;
+  onChangeAppearance: (appearance: Appearance) => void;
+  onChangeFont: (fontFamily: string) => void;
+  onSelectPreset: (preset: AppearancePreset) => void;
 }) {
   const {colors, dark} = useExampleTheme();
-  const [draft, setDraft] = useState<AppearanceConfig>(appearance);
-  const [draftFont, setDraftFont] = useState(fontFamily);
   const [intent, setIntent] = useState<PaymentIntent | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [brandText, setBrandText] = useState(() => brandHex(appearance));
   const elementRef = useRef<PaymentElementRef>(null);
+  const resolvedScheme: ColorSchemePreference =
+    colorScheme === 'automatic' ? exampleColorScheme(dark) : colorScheme;
 
-  const palette = editingColors(draft, dark);
-  const pay = draft.primaryButton ?? {};
-  const payColors = editingPayColors(pay, dark);
-  const shapes = draft.shapes ?? {};
-  const fontScale = draft.font?.scale ?? 1;
-  const payRadius = pay.shapes?.borderRadius ?? 16;
-  const isPill = payRadius >= 100;
-
-  const appearanceWithFont = useMemo<AppearanceConfig>(
-    () =>
-      draftFont
-        ? {...draft, font: {...draft.font, family: draftFont}}
-        : draft,
-    [draft, draftFont]
-  );
+  const appearanceWithFont = useMemo<Appearance>(() => {
+    const withFont = fontFamily
+      ? {
+          ...appearance,
+          typography: {...appearance.typography, fontFamily},
+        }
+      : appearance;
+    return {...withFont, colorScheme: resolvedScheme};
+  }, [appearance, fontFamily, resolvedScheme]);
 
   const previewConfig = useMemo(
     () => ({
@@ -181,18 +146,21 @@ export function AppearancePlaygroundScreen({
         savedCards: {enabled: false},
       },
       options: {
+        locale: 'en-US',
         appearance: appearanceWithFont,
-        style: exampleForcedStyle(dark),
       },
     }),
-    [appearanceWithFont, dark]
+    [appearanceWithFont],
   );
 
   useEffect(() => {
     DemoCheckoutBackend.createPaymentIntent()
       .then(setIntent)
-      .catch(() => {
+      .catch((reason: unknown) => {
         setIntent(null);
+        setError(
+          reason instanceof Error ? reason.message : 'Could not create order',
+        );
       });
   }, []);
 
@@ -200,365 +168,195 @@ export function AppearancePlaygroundScreen({
     elementRef.current?.updateAppearance(appearanceWithFont);
   }, [appearanceWithFont]);
 
-  const applyPreset = (preset: AppearancePreset) => {
-    setDraft(preset.appearance);
-  };
+  useEffect(() => {
+    const next = brandHex(appearance);
+    setBrandText(current =>
+      normalizeDemoHex(current) === normalizeDemoHex(next) ? current : next,
+    );
+  }, [appearance]);
+
+  const fontOption =
+    playgroundFontFamilyOptions.find(option => option.value === fontFamily) ??
+    playgroundFontFamilyOptions[0]!;
 
   return (
     <View style={[styles.fill, {backgroundColor: colors.bg}]}>
       <ExampleTopBar
         title="Appearance"
-        subtitle="Colors, shapes, and a live Embedded preview."
         onBack={onBack}
+        actions={
+          <Pressable onPress={onBack} hitSlop={8}>
+            <Text style={[styles.done, {color: colors.accent}]}>Done</Text>
+          </Pressable>
+        }
       />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <ExampleSection title="Presets" caption="Start from a native playground look.">
-          {appearancePresets.map((preset, index) => (
-            <Pressable
-              key={preset.id}
-              onPress={() => applyPreset(preset)}
-              style={[
-                styles.presetRow,
-                index < appearancePresets.length - 1
-                  ? {
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      borderBottomColor: colors.hairline,
-                    }
-                  : null,
-              ]}>
-              <Text style={[styles.presetTitle, {color: colors.text}]}>
-                {preset.label}
-              </Text>
-              <Text style={[styles.presetCaption, {color: colors.muted}]}>
-                {preset.description}
-              </Text>
-            </Pressable>
-          ))}
-        </ExampleSection>
-
-        <ExampleSection
-          title="Colors"
-          caption={
-            usesSplitColors(draft)
-              ? `Editing ${dark ? 'dark' : 'light'} tokens for this preset.`
-              : 'Appearance.colors · 6-digit hex.'
-          }>
-          {appearanceColorFields.map((field, index) => (
-            <HexField
-              key={field.key}
-              title={field.label}
-              caption={field.caption}
-              value={hexOf(palette[field.key])}
-              onChange={(hex) =>
-                setDraft((prev) => setColor(prev, dark, field.key, withHash(hex)))
-              }
-              showDivider={index < appearanceColorFields.length - 1}
-            />
-          ))}
-        </ExampleSection>
-
-        <ExampleSection title="Pay button" caption="Appearance.primaryButton">
-          <HexField
-            title="Background"
-            caption="primaryButton.colors.background"
-            value={hexOf(payColors.background)}
-            onChange={(hex) =>
-              setDraft((prev) => setPayColor(prev, dark, 'background', withHash(hex)))
+        <Text style={[styles.sectionTitle, {color: colors.text}]}>Presets</Text>
+        <PlaygroundPresetSwatches
+          selectedId={selectedPresetId}
+          onSelect={onSelectPreset}
+        />
+        <BrandField
+          value={brandText}
+          onChange={text => {
+            setBrandText(text);
+            const next = withBrand(appearance, text);
+            if (next !== appearance) {
+              onChangeAppearance(next);
             }
-          />
-          <HexField
-            title="Text"
-            caption="primaryButton.colors.text"
-            value={hexOf(payColors.text)}
-            onChange={(hex) =>
-              setDraft((prev) => setPayColor(prev, dark, 'text', withHash(hex)))
-            }
-            showDivider
-          />
-          <ExampleSwitchRow
-            title="Pill"
-            subtitle="primaryButton.shapes.borderRadius 9999"
-            value={isPill}
-            onChange={(value) =>
-              setDraft((prev) => ({
-                ...prev,
-                primaryButton: {
-                  ...prev.primaryButton,
-                  shapes: {
-                    ...prev.primaryButton?.shapes,
-                    borderRadius: value ? 9999 : 16,
-                  },
-                },
-              }))
-            }
-            showDivider
-          />
-          {isPill ? null : (
-            <ExampleStepperRow
-              title="Corner radius"
-              caption="primaryButton.shapes.borderRadius"
-              valueLabel={String(Math.round(payRadius))}
-              onMinus={() =>
-                setDraft((prev) => ({
-                  ...prev,
-                  primaryButton: {
-                    ...prev.primaryButton,
-                    shapes: {
-                      ...prev.primaryButton?.shapes,
-                      borderRadius: Math.max(
-                        0,
-                        (prev.primaryButton?.shapes?.borderRadius ?? 16) - 1
-                      ),
-                    },
-                  },
-                }))
-              }
-              onPlus={() =>
-                setDraft((prev) => ({
-                  ...prev,
-                  primaryButton: {
-                    ...prev.primaryButton,
-                    shapes: {
-                      ...prev.primaryButton?.shapes,
-                      borderRadius: Math.min(
-                        32,
-                        (prev.primaryButton?.shapes?.borderRadius ?? 16) + 1
-                      ),
-                    },
-                  },
-                }))
-              }
-              minusEnabled={payRadius > 0}
-              plusEnabled={payRadius < 32}
-            />
-          )}
-        </ExampleSection>
-
-        <ExampleSection title="Shapes" caption="Appearance.shapes">
-          <ExampleStepperRow
-            title="Border radius"
-            caption="shapes.borderRadius — default 16 pt on fields"
-            valueLabel={String(shapes.borderRadius ?? 16)}
-            onMinus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                shapes: {
-                  ...prev.shapes,
-                  borderRadius: Math.max(0, (prev.shapes?.borderRadius ?? 16) - 1),
-                },
-              }))
-            }
-            onPlus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                shapes: {
-                  ...prev.shapes,
-                  borderRadius: Math.min(32, (prev.shapes?.borderRadius ?? 16) + 1),
-                },
-              }))
-            }
-            minusEnabled={(shapes.borderRadius ?? 16) > 0}
-            plusEnabled={(shapes.borderRadius ?? 16) < 32}
-          />
-          <ExampleStepperRow
-            title="Border width"
-            caption="shapes.borderWidth"
-            valueLabel={String(shapes.borderWidth ?? 1)}
-            onMinus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                shapes: {
-                  ...prev.shapes,
-                  borderWidth: Math.max(
-                    0,
-                    Number(((prev.shapes?.borderWidth ?? 1) - 0.5).toFixed(1))
-                  ),
-                },
-              }))
-            }
-            onPlus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                shapes: {
-                  ...prev.shapes,
-                  borderWidth: Math.min(
-                    3,
-                    Number(((prev.shapes?.borderWidth ?? 1) + 0.5).toFixed(1))
-                  ),
-                },
-              }))
-            }
-            minusEnabled={(shapes.borderWidth ?? 1) > 0}
-            plusEnabled={(shapes.borderWidth ?? 1) < 3}
-          />
-        </ExampleSection>
-
-        <ExampleSection title="Typography" caption="Appearance.font">
-          <ExampleOptionRow
-            title="Font family"
-            caption="Empty uses the SDK default"
-            options={playgroundFontFamilyOptions}
-            value={
-              playgroundFontFamilyOptions.find(
-                (option) => option.value === draftFont
-              ) ?? playgroundFontFamilyOptions[0]!
-            }
-            onChange={(option) => setDraftFont(option.value)}
-          />
-          <ExampleStepperRow
-            title="Scale"
-            caption="font.scale"
-            valueLabel={`${fontScale.toFixed(1)}×`}
-            onMinus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                font: {
-                  ...prev.font,
-                  scale: Math.max(
-                    0.8,
-                    Number(((prev.font?.scale ?? 1) - 0.1).toFixed(1))
-                  ),
-                },
-              }))
-            }
-            onPlus={() =>
-              setDraft((prev) => ({
-                ...prev,
-                font: {
-                  ...prev.font,
-                  scale: Math.min(
-                    1.4,
-                    Number(((prev.font?.scale ?? 1) + 0.1).toFixed(1))
-                  ),
-                },
-              }))
-            }
-            minusEnabled={fontScale > 0.8}
-            plusEnabled={fontScale < 1.4}
-          />
-        </ExampleSection>
-
-        <ExampleSection title="Live preview" caption="Embedded Payment Element.">
-          <View style={styles.previewPad}>
-            {!intent ? (
-              <ExampleLoader message="Preparing preview…" />
-            ) : (
-              <MerchantReadyGate ready={ready} message="Preparing preview…">
-                <PaymentElement
-                  ref={elementRef}
-                  configuration={previewConfig}
-                  intent={intent}
-                  onEvent={(event) => {
-                    if (isNativeBoundEvent(event)) {
-                      setReady(true);
-                    }
-                  }}
-                  onResult={(result: PaymentResult) => {
-                    const bindError = bindFailureMessage(result);
-                    if (bindError) {
-                      setError(bindError);
-                      setReady(true);
-                    }
-                  }}
-                />
-              </MerchantReadyGate>
-            )}
-          </View>
-        </ExampleSection>
-        {error ? <ExampleStatusChip text={error} kind="error" /> : null}
-
-        <ExampleButton
-          label="Reset to Default"
-          variant="secondary"
-          onPress={() => {
-            setDraft({});
-            setDraftFont('');
           }}
         />
-        <ExampleButton
-          label="Apply to checkout"
-          onPress={() => onApply(draft, draftFont)}
+        <View style={styles.labeled}>
+          <Text style={[styles.fieldLabel, {color: colors.muted}]}>
+            Corners
+          </Text>
+          <ExampleSegmentedRow
+            options={playgroundCornerOptions}
+            value={cornerChoice(appearance)}
+            onChange={(value: CornerChoice) =>
+              onChangeAppearance({
+                ...appearance,
+                shape: {...appearance.shape, corners: value},
+              })
+            }
+          />
+        </View>
+        <ExampleSwitchRow
+          title="Pill buttons"
+          value={appearance.shape?.pillButtons ?? true}
+          onChange={value =>
+            onChangeAppearance({
+              ...appearance,
+              shape: {...appearance.shape, pillButtons: value},
+            })
+          }
         />
+        <ExampleOptionRow
+          title="Font"
+          options={playgroundFontFamilyOptions}
+          value={fontOption}
+          onChange={option => onChangeFont(option.value)}
+        />
+        <Text style={[styles.sectionTitle, {color: colors.text}]}>Preview</Text>
+        <View style={styles.previewPad}>
+          {error && !intent ? (
+            <ExampleStatusChip text={error} kind="error" />
+          ) : !intent ? (
+            <ExampleLoader message="Preparing checkout…" />
+          ) : (
+            <MerchantReadyGate ready={ready} message="Preparing checkout…">
+              <PaymentElement
+                ref={elementRef}
+                configuration={previewConfig}
+                intent={intent}
+                onEvent={event => {
+                  if (isNativeBoundEvent(event)) {
+                    setReady(true);
+                  }
+                }}
+                onResult={(result: PaymentResult) => {
+                  const bindError = bindFailureMessage(result);
+                  if (bindError) {
+                    setError(bindError);
+                    setReady(true);
+                  }
+                }}
+              />
+            </MerchantReadyGate>
+          )}
+        </View>
+        {error && intent ? (
+          <ExampleStatusChip text={error} kind="error" />
+        ) : null}
       </ScrollView>
     </View>
   );
 }
 
-function HexField({
-  title,
-  caption,
+function BrandField({
   value,
   onChange,
-  showDivider,
 }: {
-  title: string;
-  caption: string;
   value: string;
-  onChange: (hex: string) => void;
-  showDivider?: boolean;
+  onChange: (text: string) => void;
 }) {
   const {colors} = useExampleTheme();
+  const swatch = normalizeDemoHex(value);
   return (
-    <View
-      style={[
-        styles.hexRow,
-        showDivider
-          ? {
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: colors.hairline,
-            }
-          : null,
-      ]}>
-      <View style={styles.hexCopy}>
-        <Text style={[styles.hexTitle, {color: colors.text}]}>{title}</Text>
-        <Text style={[styles.hexCaption, {color: colors.muted}]}>{caption}</Text>
-      </View>
-      <TextInput
-        value={value}
-        onChangeText={(text) =>
-          onChange(text.replace(/[^0-9A-Fa-f]/g, '').slice(0, 8))
-        }
-        autoCapitalize="characters"
-        autoCorrect={false}
-        placeholder="RRGGBB"
-        placeholderTextColor={colors.muted}
+    <View style={styles.brandRow}>
+      <View
         style={[
-          styles.hexInput,
+          styles.brandSwatch,
           {
-            color: colors.text,
+            backgroundColor: swatch ?? 'transparent',
             borderColor: colors.hairline,
-            backgroundColor: colors.elevated,
           },
         ]}
       />
+      <View style={styles.brandCopy}>
+        <Text style={[styles.fieldLabel, {color: colors.muted}]}>Brand</Text>
+        <TextInput
+          value={value}
+          onChangeText={text =>
+            onChange(text.replace(/[^0-9A-Fa-f#]/g, '').slice(0, 9))
+          }
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="#RRGGBB"
+          placeholderTextColor={colors.muted}
+          style={[styles.brandInput, {color: colors.text}]}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: {flex: 1},
-  scroll: {paddingHorizontal: 20, paddingBottom: 40, gap: 16},
-  presetRow: {paddingHorizontal: 20, paddingVertical: 12, gap: 2},
-  presetTitle: {fontSize: 16, fontWeight: '600'},
-  presetCaption: {fontSize: 13, lineHeight: 18},
-  previewPad: {padding: 12},
-  hexRow: {
+  scroll: {paddingTop: 20, paddingBottom: 40, gap: 16},
+  done: {fontSize: 15, fontWeight: '600', paddingHorizontal: 8},
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    paddingHorizontal: 20,
+  },
+  swatchRow: {gap: 8, paddingHorizontal: 20},
+  swatch: {width: 76, alignItems: 'center', gap: 6, paddingVertical: 4},
+  swatchCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+  },
+  swatchCircleSelected: {borderWidth: 2.5},
+  swatchField: {flex: 1},
+  swatchBrand: {
+    position: 'absolute',
+    width: 27,
+    height: 27,
+    borderRadius: 13.5,
+    left: 8,
+    top: 9,
+  },
+  swatchLabel: {fontSize: 14, fontWeight: '500', textAlign: 'center'},
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  hexCopy: {flex: 1, gap: 2},
-  hexTitle: {fontSize: 16, fontWeight: '600'},
-  hexCaption: {fontSize: 12},
-  hexInput: {
-    width: 108,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    marginHorizontal: 20,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 14,
-    fontVariant: ['tabular-nums'],
   },
+  brandSwatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  brandCopy: {flex: 1, gap: 2},
+  fieldLabel: {fontSize: 12, fontWeight: '700', letterSpacing: 0.4},
+  brandInput: {fontSize: 16, fontWeight: '500', padding: 0},
+  labeled: {paddingHorizontal: 20, gap: 8},
+  previewPad: {paddingHorizontal: 20},
 });

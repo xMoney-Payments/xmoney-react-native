@@ -23,7 +23,7 @@ export const ExampleColors = {
   dangerSoftDark: 'rgba(239, 68, 68, 0.15)',
 };
 
-/** Native SDK AppearanceConfig only parses #RRGGBB / #AARRGGBB. */
+/** Native SDK appearance colors only parse #RRGGBB / #AARRGGBB. */
 export const AppearanceHex = {
   lightMuted: '#8016141A',
   lightHairline: '#0F16141A',

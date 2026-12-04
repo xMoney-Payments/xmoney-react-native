@@ -3,12 +3,23 @@ import type {
   PaymentError,
   PaymentResult,
   Transaction,
+  TransactionCryptoStatus,
   TransactionCustomer,
 } from './types';
 
 const STATUSES: ReadonlySet<string> = new Set([
   'complete',
   'failed',
+  'canceled',
+  'processing',
+]);
+
+const CRYPTO_STATUSES: ReadonlySet<string> = new Set([
+  'requires_payment_method',
+  'requires_confirmation',
+  'requires_action',
+  'processing',
+  'succeeded',
   'canceled',
 ]);
 
@@ -91,6 +102,10 @@ function pickTransaction(value: unknown): Transaction | undefined {
   if (customer) {
     transaction.customerData = customer;
   }
+  const cryptoStatus = pickString(record, 'cryptoTransactionStatus');
+  if (cryptoStatus && CRYPTO_STATUSES.has(cryptoStatus)) {
+    transaction.cryptoTransactionStatus = cryptoStatus as TransactionCryptoStatus;
+  }
   return transaction;
 }
 
@@ -136,9 +151,9 @@ export function parsePaymentResult(value: unknown): PaymentResult {
   if (status === 'canceled') {
     return { status: 'canceled' };
   }
-  if (status === 'complete') {
+  if (status === 'complete' || status === 'processing') {
     return {
-      status: 'complete',
+      status,
       transaction: pickTransaction(record.transaction) ?? {},
     };
   }

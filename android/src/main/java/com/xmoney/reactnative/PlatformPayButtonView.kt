@@ -418,7 +418,6 @@ class PlatformPayButtonView(private val reactContext: ThemedReactContext) : Fram
 }
 
 private fun nativeError(error: Throwable): Pair<String, String> = when (error) {
-    is PaymentError.PaymentInProgress -> "PAYMENT_IN_PROGRESS" to error.merchantMessage()
-    is PaymentError -> error.code to error.merchantMessage()
+    is PaymentError -> paymentErrorCode(error) to error.merchantMessage()
     else -> "PRESENT_ERROR" to "Failed to present"
 }

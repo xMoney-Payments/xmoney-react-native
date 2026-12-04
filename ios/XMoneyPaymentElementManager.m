@@ -111,17 +111,6 @@ RCT_EXPORT_METHOD(updateLocale:(nonnull NSNumber *)reactTag
   }];
 }
 
-RCT_EXPORT_METHOD(updateStyle:(nonnull NSNumber *)reactTag
-                  style:(NSString *)style)
-{
-  [self.bridge.uiManager addUIBlock:^(__unused RCTUIManager *uiManager, NSDictionary<NSNumber *,UIView *> *viewRegistry) {
-    XMoneyPaymentElementView *view = (XMoneyPaymentElementView *)viewRegistry[reactTag];
-    if ([view isKindOfClass:[XMoneyPaymentElementView class]]) {
-      [view updateStyleWithStyle:style];
-    }
-  }];
-}
-
 RCT_EXPORT_METHOD(updateWalletAppearance:(nonnull NSNumber *)reactTag
                   appearanceJson:(NSString *)appearanceJson)
 {

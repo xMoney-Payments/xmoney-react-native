@@ -8,7 +8,9 @@ import {
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
 import {
   bindFailureMessage,
-  defaultPaymentConfig,
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
   formatMoney,
   isNativeBoundEvent,
   SAMPLE_AMOUNT_MINOR,
@@ -33,7 +35,27 @@ export function PaymentElementSample({onBack}: {onBack: () => void}) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
   const [consumed, setConsumed] = useState(false);
-  const configuration = useMemo(() => defaultPaymentConfig({dark}), [dark]);
+  const configuration = useMemo(() => {
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
+    return {
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
+      card: {savedCards: {enabled: true}},
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
+      },
+    };
+  }, [dark]);
 
   const loadOrder = useCallback(async () => {
     setLoading(true);

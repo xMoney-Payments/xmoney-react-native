@@ -9,6 +9,7 @@ enum BridgeConfigParser {
             publicKey: dict["publicKey"] as? String ?? "",
             card: parseCard(BridgeMaps.stringMap(dict["card"])),
             paymentMethods: parsePaymentMethods(BridgeMaps.stringMap(dict["paymentMethods"])),
+            customerDetails: parseCustomerDetails(BridgeMaps.stringMap(dict["customerDetails"])),
             options: parseOptions(BridgeMaps.stringMap(dict["options"]))
         )
     }
@@ -114,7 +115,46 @@ enum BridgeConfigParser {
         }
         apple.appearance = parseWalletAppearance(BridgeMaps.stringMap(applePay?["appearance"]))
         methods.applePay = apple
+        if let crypto = BridgeMaps.stringMap(dict["crypto"]), crypto["enabled"] != nil {
+            methods.crypto = PaymentConfig.CryptoConfig(
+                enabled: BridgeMaps.bool(crypto["enabled"], default: methods.crypto.enabled)
+            )
+        }
         return methods
+    }
+
+    private static func parseCustomerDetails(
+        _ dict: [String: Any]?
+    ) -> PaymentConfig.CustomerDetailsConfig {
+        var details = PaymentConfig.CustomerDetailsConfig()
+        guard let dict else { return details }
+        if dict["card"] != nil {
+            details.card = BridgeMaps.bool(dict["card"], default: details.card)
+        }
+        if dict["applePay"] != nil {
+            details.applePay = BridgeMaps.bool(dict["applePay"], default: details.applePay)
+        }
+        if let fields = BridgeMaps.stringMap(dict["fields"]) {
+            details.fields = PaymentConfig.CustomerDetailsConfig.Fields(
+                fullName: BridgeMaps.bool(fields["fullName"], default: false),
+                email: BridgeMaps.bool(fields["email"], default: false),
+                phone: BridgeMaps.bool(fields["phone"], default: false),
+                address: BridgeMaps.bool(fields["address"], default: false)
+            )
+        }
+        if let defaults = BridgeMaps.stringMap(dict["defaultValues"]) {
+            details.defaultValues = PaymentConfig.CustomerDetailsConfig.DefaultValues(
+                fullName: defaults["fullName"] as? String,
+                email: defaults["email"] as? String,
+                phone: defaults["phone"] as? String,
+                country: defaults["country"] as? String,
+                region: defaults["region"] as? String,
+                city: defaults["city"] as? String,
+                postalCode: defaults["postalCode"] as? String,
+                address: defaults["address"] as? String
+            )
+        }
+        return details
     }
 
     static func parseWalletAppearance(
@@ -134,12 +174,7 @@ enum BridgeConfigParser {
         if let locale = dict["locale"] as? String {
             options.locale = locale
         }
-        if let styleRaw = dict["style"] as? String,
-           let style = PaymentConfig.UserInterfaceStyle(rawValue: styleRaw)
-        {
-            options.style = style
-        }
-        options.appearance = PaymentConfig.AppearanceConfig.from(
+        options.appearance = PaymentConfig.Appearance.from(
             BridgeMaps.stringMap(dict["appearance"])
         )
         return options

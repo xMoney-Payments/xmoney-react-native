@@ -47,7 +47,6 @@ function mockCommands(): NativeViewCommands<object> {
     updateOrder: jest.fn(),
     updateAppearance: jest.fn(),
     updateLocale: jest.fn(),
-    updateStyle: jest.fn(),
     updateWalletAppearance: jest.fn(),
   };
 }
@@ -186,7 +185,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { appearance: { colors: { primary: '#111' } } },
+            options: { appearance: { brandColor: '#111111' } },
           }}
           intent={{ orderPayload: 'p', orderChecksum: 'c' }}
           commands={cmds}
@@ -198,7 +197,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { appearance: { colors: { primary: '#222' } } },
+            options: { appearance: { brandColor: '#222222' } },
           }}
           intent={{ orderPayload: 'p', orderChecksum: 'c' }}
           commands={cmds}
@@ -293,7 +292,7 @@ describe('useNativePrepare', () => {
     expect(cmds.updateOrder).not.toHaveBeenCalled();
   });
 
-  it('dispatches updateStyle when only options.style changes', async () => {
+  it('dispatches updateAppearance when only colorScheme changes', async () => {
     const cmds = mockCommands();
     let root: ReturnType<typeof create> | undefined;
     const intent = { orderPayload: 'p', orderChecksum: 'c' };
@@ -303,7 +302,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { style: 'alwaysLight' },
+            options: { appearance: { colorScheme: 'light' } },
           }}
           intent={intent}
           commands={cmds}
@@ -316,7 +315,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { style: 'alwaysDark' },
+            options: { appearance: { colorScheme: 'dark' } },
           }}
           intent={intent}
           commands={cmds}
@@ -325,8 +324,11 @@ describe('useNativePrepare', () => {
       );
     });
     expect(cmds.prepare).toHaveBeenCalledTimes(1);
-    expect(cmds.updateStyle).toHaveBeenCalledTimes(1);
-    expect(cmds.updateStyle).toHaveBeenCalledWith({ id: 1 }, 'alwaysDark');
+    expect(cmds.updateAppearance).toHaveBeenCalledTimes(1);
+    expect(cmds.updateAppearance).toHaveBeenCalledWith(
+      { id: 1 },
+      JSON.stringify({ colorScheme: 'dark' })
+    );
     expect(cmds.updateOrder).not.toHaveBeenCalled();
   });
 
@@ -338,7 +340,6 @@ describe('useNativePrepare', () => {
         propIntent: '',
         appearance: '',
         locale: '',
-        style: '',
         walletAppearance: '',
         structural: '',
         prepared: false,
@@ -354,7 +355,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { style: 'alwaysLight' },
+            options: { appearance: { colorScheme: 'light' } },
           }}
           intent={intent}
           commands={cmds}
@@ -372,7 +373,7 @@ describe('useNativePrepare', () => {
         <Probe
           configuration={{
             publicKey: 'pk_test_x',
-            options: { style: 'alwaysDark' },
+            options: { appearance: { colorScheme: 'dark' } },
           }}
           intent={intent}
           commands={cmds}
@@ -382,7 +383,7 @@ describe('useNativePrepare', () => {
       );
     });
     expect(cmds.prepare).toHaveBeenCalledTimes(1);
-    expect(cmds.updateStyle).toHaveBeenCalledTimes(1);
+    expect(cmds.updateAppearance).toHaveBeenCalledTimes(1);
     expect(cmds.updateOrder).not.toHaveBeenCalled();
   });
 
@@ -501,7 +502,6 @@ describe('useNativePrepare', () => {
         propIntent: '',
         appearance: '',
         locale: '',
-        style: '',
         walletAppearance: '',
         structural: '',
         prepared: false,
@@ -565,7 +565,6 @@ describe('useNativePrepare', () => {
         propIntent: '',
         appearance: '',
         locale: '',
-        style: '',
         walletAppearance: '',
         structural: '',
         prepared: false,
@@ -618,7 +617,6 @@ describe('useNativePrepare', () => {
         propIntent: '',
         appearance: '',
         locale: '',
-        style: '',
         walletAppearance: '',
         structural: '',
         prepared: false,
@@ -758,7 +756,6 @@ function freshLiveKeys(): { current: NativePrepareLiveKeys } {
       propIntent: '',
       appearance: '',
       locale: '',
-      style: '',
       walletAppearance: '',
       structural: '',
       prepared: false,

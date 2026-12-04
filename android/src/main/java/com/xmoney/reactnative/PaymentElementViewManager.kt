@@ -26,7 +26,6 @@ class PaymentElementViewManager : SimpleViewManager<PaymentElementView>() {
         "rejectOrder" to COMMAND_REJECT_ORDER,
         "updateAppearance" to COMMAND_UPDATE_APPEARANCE,
         "updateLocale" to COMMAND_UPDATE_LOCALE,
-        "updateStyle" to COMMAND_UPDATE_STYLE,
         "updateWalletAppearance" to COMMAND_UPDATE_WALLET_APPEARANCE,
     )
 
@@ -52,7 +51,6 @@ class PaymentElementViewManager : SimpleViewManager<PaymentElementView>() {
             "rejectOrder" -> root.rejectOrder(args?.getString(0).orEmpty())
             "updateAppearance" -> root.updateAppearance(args?.getString(0).orEmpty())
             "updateLocale" -> root.updateLocale(args?.getString(0).orEmpty())
-            "updateStyle" -> root.updateStyle(args?.getString(0).orEmpty())
             "updateWalletAppearance" -> root.updateWalletAppearance(args?.getString(0).orEmpty())
         }
     }
@@ -79,7 +77,6 @@ class PaymentElementViewManager : SimpleViewManager<PaymentElementView>() {
             COMMAND_REJECT_ORDER -> root.rejectOrder(args?.getString(0).orEmpty())
             COMMAND_UPDATE_APPEARANCE -> root.updateAppearance(args?.getString(0).orEmpty())
             COMMAND_UPDATE_LOCALE -> root.updateLocale(args?.getString(0).orEmpty())
-            COMMAND_UPDATE_STYLE -> root.updateStyle(args?.getString(0).orEmpty())
             COMMAND_UPDATE_WALLET_APPEARANCE -> root.updateWalletAppearance(args?.getString(0).orEmpty())
         }
     }
@@ -102,7 +99,6 @@ class PaymentElementViewManager : SimpleViewManager<PaymentElementView>() {
         const val COMMAND_UPDATE_ORDER = 3
         const val COMMAND_UPDATE_APPEARANCE = 4
         const val COMMAND_UPDATE_LOCALE = 5
-        const val COMMAND_UPDATE_STYLE = 6
         const val COMMAND_UPDATE_WALLET_APPEARANCE = 7
         const val COMMAND_BEGIN_UPDATE_ORDER = 8
         const val COMMAND_RESOLVE_ORDER = 9

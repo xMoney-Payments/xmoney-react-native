@@ -12,7 +12,9 @@ import {
 } from '../backend/DemoCheckoutBackend';
 import {
   bindFailureMessage,
-  defaultPaymentConfig,
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
   formatMoney,
   isNativeBoundEvent,
   isSupersededUpdate,
@@ -50,7 +52,27 @@ export function UpdateOrderSample({onBack}: {onBack: () => void}) {
   const requestRef = useRef(0);
   const intentRef = useRef(intent);
   intentRef.current = intent;
-  const configuration = useMemo(() => defaultPaymentConfig({dark}), [dark]);
+  const configuration = useMemo(() => {
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
+    return {
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
+      card: {savedCards: {enabled: true}},
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
+      },
+    };
+  }, [dark]);
 
   useEffect(() => {
     if (consumed) {

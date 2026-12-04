@@ -14,6 +14,6 @@ describe('native fixtures', () => {
     expect(paymentConfig.card?.inputs?.grouping).toBe('spaced');
     expect(paymentConfig.card?.validationMode).toBe('onBlur');
     expect(paymentConfig.card?.submitButton?.type).toBe('pay');
-    expect(paymentConfig.options?.style).toBe('alwaysLight');
+    expect(paymentConfig.options?.appearance?.colorScheme).toBe('light');
   });
 });

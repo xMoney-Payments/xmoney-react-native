@@ -110,7 +110,7 @@ public final class XMoneyPaymentElementView: UIView {
         guard element != nil else { return }
         let dict = Self.jsonObject(appearanceJson as String) ?? [:]
         BridgeCatch.run {
-            let appearance = PaymentConfig.AppearanceConfig.from(dict)
+            let appearance = PaymentConfig.Appearance.from(dict)
             element?.updateAppearance(appearance)
             reportHeight()
         } onError: { error in
@@ -123,15 +123,6 @@ public final class XMoneyPaymentElementView: UIView {
     public func updateLocale(locale: NSString) {
         guard element != nil else { return }
         element?.updateLocale(locale as String)
-        reportHeight()
-    }
-
-    @objc(updateStyleWithStyle:)
-    public func updateStyle(style: NSString) {
-        guard element != nil else { return }
-        let raw = (style as String).isEmpty ? "automatic" : (style as String)
-        guard let parsed = PaymentConfig.UserInterfaceStyle(rawValue: raw) else { return }
-        element?.updateStyle(parsed)
         reportHeight()
     }
 

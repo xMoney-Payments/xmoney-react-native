@@ -25,7 +25,6 @@ export type NativeViewCommands<T> = {
   ) => void;
   updateAppearance?: (viewRef: T, appearanceJson: string) => void;
   updateLocale?: (viewRef: T, locale: string) => void;
-  updateStyle?: (viewRef: T, style: string) => void;
   updateWalletAppearance?: (viewRef: T, appearanceJson: string) => void;
 };
 
@@ -36,7 +35,6 @@ export type NativePrepareLiveKeys = {
   propIntent: string;
   appearance: string;
   locale: string;
-  style: string;
   walletAppearance: string;
   structural: string;
   prepared: boolean;
@@ -85,6 +83,7 @@ function methodsSignature(
     googlePay: methods.googlePay
       ? { enabled: methods.googlePay.enabled }
       : undefined,
+    crypto: methods.crypto ? { enabled: methods.crypto.enabled } : undefined,
   };
 }
 
@@ -95,6 +94,7 @@ export function structuralSnapshot(
   return JSON.stringify({
     publicKey: configuration.publicKey,
     card: configuration.card,
+    customerDetails: configuration.customerDetails,
     paymentMethods: methodsSignature(
       configuration.paymentMethods,
       options?.ignoreMethodAppearance === true
@@ -125,10 +125,6 @@ export function localeSnapshot(configuration: PaymentConfig): string {
   return configuration.options?.locale ?? '';
 }
 
-export function styleSnapshot(configuration: PaymentConfig): string {
-  return configuration.options?.style ?? '';
-}
-
 export function walletAppearanceSnapshot(
   configuration: PaymentConfig
 ): string {
@@ -144,7 +140,6 @@ function emptyLiveKeys(): NativePrepareLiveKeys {
     propIntent: '',
     appearance: '',
     locale: '',
-    style: '',
     walletAppearance: '',
     structural: '',
     prepared: false,
@@ -158,7 +153,6 @@ function appliedLiveKeys(
   propIntent: string,
   nextAppearance: string,
   nextLocale: string,
-  nextStyle: string,
   nextWalletAppearance: string,
   structural: string,
   acked: boolean,
@@ -169,7 +163,6 @@ function appliedLiveKeys(
     propIntent,
     appearance: nextAppearance,
     locale: nextLocale,
-    style: nextStyle,
     walletAppearance: nextWalletAppearance,
     structural,
     prepared: true,
@@ -200,9 +193,8 @@ export function useNativePrepare<T>(
   const nextIntent = intentSnapshot(intent);
   const nextAppearance = appearanceSnapshot(configuration, options?.appearance);
   const nextLocale = localeSnapshot(configuration);
-  const nextStyle = styleSnapshot(configuration);
   const nextWalletAppearance = walletAppearanceSnapshot(configuration);
-  const key = `${structural}|${nextIntent}|${nextAppearance}|${nextLocale}|${nextStyle}|${nextWalletAppearance}|${layoutReady}`;
+  const key = `${structural}|${nextIntent}|${nextAppearance}|${nextLocale}|${nextWalletAppearance}|${layoutReady}`;
 
   useLayoutEffect(() => {
     const node = viewRef.current;
@@ -220,7 +212,6 @@ export function useNativePrepare<T>(
         nextIntent,
         nextAppearance,
         nextLocale,
-        nextStyle,
         nextWalletAppearance,
         structural,
         false,
@@ -249,9 +240,6 @@ export function useNativePrepare<T>(
     ) {
       commands.updateLocale(node, nextLocale || 'en-US');
     }
-    if (applied.style !== nextStyle && commands.updateStyle) {
-      commands.updateStyle(node, nextStyle || 'automatic');
-    }
     if (
       applied.walletAppearance !== nextWalletAppearance &&
       commands.updateWalletAppearance
@@ -264,7 +252,6 @@ export function useNativePrepare<T>(
       nextIntent,
       nextAppearance,
       nextLocale,
-      nextStyle,
       nextWalletAppearance,
       structural,
       applied.acked,

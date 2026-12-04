@@ -3,7 +3,9 @@ import {ScrollView} from 'react-native';
 import {usePaymentSheet, type PaymentIntent, type PaymentResult} from '@xmoney/react-native';
 import {DemoCheckoutBackend} from '../backend/DemoCheckoutBackend';
 import {
-  defaultPaymentConfig,
+  exampleAppearance,
+  exampleColorScheme,
+  exampleWalletAppearance,
   formatMoney,
   orderConsumed,
   SAMPLE_AMOUNT_MINOR,
@@ -26,7 +28,27 @@ export function PaymentSheetSample({onBack}: {onBack: () => void}) {
   const [consumed, setConsumed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const configuration = useMemo(() => defaultPaymentConfig({dark}), [dark]);
+  const configuration = useMemo(() => {
+    const wallet = exampleWalletAppearance(dark);
+    const theme = exampleAppearance();
+    return {
+      publicKey: secrets.PUBLIC_KEY,
+      paymentMethods: {
+        applePay: {enabled: true, appearance: wallet},
+        googlePay: {enabled: true, appearance: wallet},
+      },
+      card: {savedCards: {enabled: true}},
+      options: {
+        appearance: {
+          colorScheme: exampleColorScheme(dark),
+          brandColor: theme.brandColor,
+          accentColor: theme.accentColor,
+          backgroundColor: theme.backgroundColor,
+          overrides: theme.overrides,
+        },
+      },
+    };
+  }, [dark]);
 
   const present = useCallback(
     async (intent: PaymentIntent) => {

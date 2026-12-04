@@ -6,6 +6,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-04
+
+Pins native SDKs to Swift package `xmoney-ios` **1.2.0** and Maven `com.xmoney:*` **1.2.0**.
+
+CocoaPods Trunk stopped accepting new versions on 2026-12-02, so the iOS SDK is no longer a CocoaPods dependency. `pod install` adds the Swift package to this pod. There is no `XMoneyPaymentSheet` pod to declare.
+
+### Breaking changes
+
+- `AppearanceConfig`, `AppearanceColors`, `PrimaryButtonConfig`, `options.style`, and `PaymentElementRef.updateStyle` are removed.
+- Appearance is `Appearance`: `colorScheme`, `brandColor`, `accentColor`, `backgroundColor`, `neutralTint`, `overrides`, `typography.fontFamily`, `borders.width`, and `shape` (`corners`, `pillButtons`).
+- `PaymentResult` has `{ status: 'processing'; transaction }`. Add it to any exhaustive check.
+- `customerDetails` and `paymentMethods.crypto` are new configuration. Changing them prepares the native view again.
+
+### Migration
+
+| 1.1 | 1.2 |
+| --- | --- |
+| `options.style` / `updateStyle('alwaysDark')` | `appearance.colorScheme: 'dark'` and `updateAppearance` |
+| `colors` / `colorsLight` / `colorsDark` | `brandColor`, `accentColor`, `backgroundColor`, `neutralTint`, `overrides` |
+| `shapes.borderRadius` | `shape.corners` (`sharp`, `default`, `rounded`, or 0...24) |
+| `shapes.borderWidth` | `borders.width` |
+| `primaryButton` | `brandColor`, `shape.pillButtons`, `overrides.onBrandColor` |
+| `font.scale` | Removed. The system font scale applies. |
+| `font.family` | `typography.fontFamily` |
+
+Handle `processing`: the crypto transfer is on-chain and waiting for confirmation. The order is consumed. Do not offer a retry. Poll the transaction from your backend, or wait for the webhook. `transaction.cryptoTransactionStatus` is set for crypto payments.
+
+Handle `CUSTOMER_DETAILS_INVALID`: the order is not consumed. Match the code. The message is `Customer details are incomplete`. Android `METHOD_UNAVAILABLE` is a method that does not apply to this site or order. The order is not consumed. iOS reports that crypto refusal as `PAYMENT_ERROR` with the message `Crypto payments are not enabled for this site.` A failure whose message starts with `Invalid multipart field` is also refused before any request. The order is not consumed. Other `PAYMENT_ERROR` results still consume the order.
+
+### Added
+
+- `PaymentConfig.customerDetails` (`card`, `applePay`, `googlePay`, `fields`, `defaultValues`).
+- `PaymentConfig.paymentMethods.crypto`.
+- `PaymentResult` status `processing` and `Transaction.cryptoTransactionStatus`.
+
 ## [1.1.1] - 2026-11-18
 
 Pins native SDKs to CocoaPods `XMoneyPaymentSheet` **1.1.1** and Maven `com.xmoney:*` **1.1.0**.

@@ -1,0 +1,15 @@
+{
+  "originHash" : "0cda1584d0d31a1bcc655215f9554e81c77922d61f31b6a246809d9a2463b3e1",
+  "pins" : [
+    {
+      "identity" : "xmoney-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/xMoney-Payments/xmoney-ios.git",
+      "state" : {
+        "revision" : "475560087cc683eff011d58c3d42f05c3c42c791",
+        "version" : "1.2.0"
+      }
+    }
+  ],
+  "version" : 3
+}
